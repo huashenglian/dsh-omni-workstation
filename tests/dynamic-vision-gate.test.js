@@ -15,7 +15,7 @@ const dshHome = mkdtempSync(join(tmpdir(), 'omni-workstation-dvgate-'))
 process.env.DSH_HOME = dshHome
 process.env.DSH_OMNI_WORKSTATION_CONFIG_DIR = dshHome
 
-const { apply, nativeVisionDenyReason, toolImageMarker, syncToolRegistration, _setLastSource, _resetLastSource, _setLastSourceAcceptsImages } = await import('../lib/index.js')
+const { apply, nativeVisionDenyReason, normalizeConfig, toolImageMarker, syncToolRegistration, _setLastSource, _resetLastSource, _setLastSourceAcceptsImages } = await import('../lib/index.js')
 
 const writeCfg = (obj) => writeFileSync(join(dshHome, 'omni-vision.json'), JSON.stringify(obj))
 
@@ -78,8 +78,13 @@ const nextOk = async () => ({ kind: 'proceed', messages: [] })
 
 // ---------- pure: nativeVisionDenyReason (gate, adapt, acceptsImages, tool, args) ----------
 
-test('nativeVisionDenyReason: gate off → never denies (v2.17 default)', () => {
+test('nativeVisionDenyReason: gate off → never denies (explicit opt-out)', () => {
   assert.equal(nativeVisionDenyReason(false, true, true, 'analyze_image', {}), '')
+})
+
+test('nativeVisionGate default ON (v2.20): missing field → true, explicit false preserved', () => {
+  assert.equal(normalizeConfig(BASE_CFG()).globalConfig.nativeVisionGate, true)
+  assert.equal(normalizeConfig(BASE_CFG({ globalConfig: { nativeVisionGate: false } })).globalConfig.nativeVisionGate, false)
 })
 
 test('nativeVisionDenyReason: adapt off → no denial', () => {
@@ -101,6 +106,9 @@ test('nativeVisionDenyReason: gate + adapt on + vision model → denied with con
   assert.ok(r.length > 0, 'must deny')
   assert.ok(r.includes('native_vision_failed'), 'deny reason must name the escape hatch')
   assert.ok(r.includes('read_image'), 'deny reason must point at native vision')
+  // v2.20: review/recheck is an allowed special case even for a vision model
+  assert.ok(r.includes('特殊场景需要调用analyze_image'), 'deny reason must mention special scenarios')
+  assert.ok(r.includes('native_vision_failed: true'), 'deny reason must tell the model how to opt in')
   // v2.17: no plugin-internal jargon in a model-facing denial
   assert.ok(!r.includes('动态多模态适应'), 'deny reason must not expose plugin internals')
 })
@@ -138,7 +146,19 @@ test('listener: gate on + adapt on + vision model → analyze_image denied; flag
   assert.equal(other.kind, 'proceed')
 })
 
-test('listener: gate off (default) → analyze_image allowed on a vision model', async () => {
+test('listener: explicit gate off → analyze_image allowed on a vision model', async () => {
+  _resetLastSource()
+  writeCfg(BASE_CFG({ globalConfig: { nativeVisionGate: false, dynamicMultimodalAdapt: true, retryStatusCodes: '429', backoffBase: 1, backoff429Base: 1, backoffMax: 1, backoff429Max: 1 } }))
+  const ctx = makeFakeCtx()
+  apply(ctx)
+  _setLastSource('proxyz', 'vision-x')
+  await primePreStep(ctx)
+  const fn = ctx.listeners.get('tools/pre-execute')
+  const r = await fn({ name: 'analyze_image', arguments: { image_path: 'a.png' }, agent: { session: { events: [] } } }, nextOk)
+  assert.equal(r.kind, 'proceed', 'v2.20: explicit false is still honored')
+})
+
+test('listener: gate omitted (default on) → analyze_image denied on a vision model', async () => {
   _resetLastSource()
   writeCfg(BASE_CFG())
   const ctx = makeFakeCtx()
@@ -147,7 +167,8 @@ test('listener: gate off (default) → analyze_image allowed on a vision model',
   await primePreStep(ctx)
   const fn = ctx.listeners.get('tools/pre-execute')
   const r = await fn({ name: 'analyze_image', arguments: { image_path: 'a.png' }, agent: { session: { events: [] } } }, nextOk)
-  assert.equal(r.kind, 'proceed', 'v2.17: gate is opt-in')
+  assert.equal(r.kind, 'deny', 'v2.20: gate is on by default')
+  assert.ok(String(r.reason).includes('特殊场景需要调用analyze_image'))
 })
 
 test('listener: gate on but adapt off → analyze_image allowed', async () => {

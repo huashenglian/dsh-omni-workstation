@@ -116,18 +116,18 @@ agnes · agnes-cn · anthropic · ant-ling · cerebras · fireworks · google ·
 | `mirrorAllEnabled` | `false` | 镜像全部供应商为多模态条目（掩盖下方映射列表） |
 | `mappings[]` | `[]` | 自定义映射：`{ originalProvider, originalModel, mirrorName }`，镜像名留空则用 `<原模型>-vision` |
 
-## 动态多模态适应 + 原生视觉优先（v2.11.3 起；v2.17 起闸门改为开关）
+## 动态多模态适应 + 原生视觉优先（v2.11.3 起；v2.17 起闸门改为开关；v2.20 起默认开启）
 
 `globalConfig.dynamicMultimodalAdapt`（默认开，设置 → 开关扩展 → VLM）决定「按当前模型能力自适应」：
 
 - **开**：按当前对话模型是否声明图片输入（`inputModalities` 含 image）自适应——多模态模型直接看图（跳过 tool-result 图片 sanitize，生图验证提示用「必须立即视觉验证此图片…」）；纯文本模型固定 `analyze_image`。
 - **关**：回到 v2.11.3 之前的旧行为（始终 `analyze_image` 路径）。
 
-`globalConfig.nativeVisionGate`（**v2.17 新增，默认关**，设置 → 开关扩展 → VLM → 「原生视觉优先」）：
+`globalConfig.nativeVisionGate`（v2.17 新增开关，**v2.20 起默认开**，设置 → 开关扩展 → VLM → 「原生视觉优先」）：
 
-- **开启**（且动态适应开启、当前模型声明图片输入）时，`tools/pre-execute` 在派发前拦截 `analyze_image`，reason 为一句可执行的话：「analyze_image 未执行：当前模型可直接看图，请直接查看图片（或 read_image）。若你实际看不到图片，重试并传 native_vision_failed: true。」**不含插件机制术语**。
-- 逃生口：`analyze_image(..., native_vision_failed: true)` 直接放行（模型实际看不到图、image 字段被错配到不支持图片的模型等）。
-- **默认关**的原因：模型「声明支持图片」不等于「看得准」。像素素材、UI 细节、精确色值时，专用 VLM 往往明显更好；默认拦截会让这类任务拿不到更可靠的结论。
+- **开启**（且动态适应开启、当前模型声明图片输入）时，`tools/pre-execute` 在派发前拦截 `analyze_image`，reason 为一句可执行的话：「analyze_image 未执行：当前模型可直接看图，请直接查看图片（或 read_image）。若你实际看不到图片或特殊场景需要调用analyze_image，重试并传 native_vision_failed: true。」**不含插件机制术语**，并明确告知：即使模型有视觉，审查、复查等特殊场景仍可用该工具。
+- 逃生口：`analyze_image(..., native_vision_failed: true)` 直接放行（模型实际看不到图、image 字段被错配到不支持图片的模型，或审查/复查等需要交叉验证的场景）。
+- **默认开**：新装默认优先用模型自身视觉；旧配置里显式写入的 `false` 仍原样保留。像素素材、UI 细节等专用 VLM 明显更好的场景可手动关闭。
 - 只针对 `analyze_image`——`zoom_image`/`sample_colors`/`image_diff`/`ocr_image`/`detect_elements` 没有原生视觉替代，始终可调。
 
 **每回合视觉能力声明**（v2.19）：`system-prompt/assemble` 监听按当前步骤的 `modelSelection` 解析 `inputModalities`，在模块提示词后插入「【你的视觉能力】」段：

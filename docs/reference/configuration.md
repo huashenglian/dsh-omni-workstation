@@ -138,6 +138,7 @@
 | 字段 | 默认 | 说明 |
 |---|---|---|
 | `dynamicMultimodalAdapt` | `true` | 按当前会话模型是否声明图片输入切换行为：开启且模型支持图片时 `analyze_image` 会被拒绝（要求直接看图 / `read_image`，除非显式传 `native_vision_failed: true`） |
+| `nativeVisionGate` | `true` | 原生视觉优先（v2.20 起默认开）：与 `dynamicMultimodalAdapt` 同时开启且模型声明图片输入时拦截直接调用 `analyze_image`；确实看不到图，或审查/复查等特殊场景需要调用时传 `native_vision_failed: true`。显式 `false` 保留用户关闭的选择 |
 | `verifyReminder` | `false` | 生图后是否提醒模型立即验证结果 |
 | `backoffBase` / `backoffMax` | `800` / `5000` | 普通错误重试退避（毫秒） |
 | `backoff429Base` / `backoff429Max` | `2000` / `10000` | 429 限流退避（毫秒） |

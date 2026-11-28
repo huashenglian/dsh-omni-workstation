@@ -2,6 +2,13 @@
 
 > [Back to root AGENTS.md](..)
 
+## v2.20 / 0.2.2-beta.4 — 原生视觉优先默认开 + 审查/复查场景可走 analyze_image
+
+- **原生视觉优先默认开启**：`globalConfig.nativeVisionGate` 缺省值由 `false` 改为 `true`（字段缺失即开；用户显式写入的 `false` 原样保留）。`omni-vision.schema.json`、README（中/英）、功能文档同步。
+- **拦截文案补「特殊场景」**：`analyze_image` 被拦时改为「analyze_image 未执行：当前模型可直接看图，请直接查看图片（或 read_image）。若你实际看不到图片或特殊场景需要调用analyze_image，重试并传 native_vision_failed: true。」——明确告诉模型：即使自身有视觉，审查、复查等需要交叉验证的场景仍可用该工具。`native_vision_failed` 参数说明与视觉能力段的拦截提示同步写明这一逃生口。
+- **测试**：新增「默认开 / 显式 false 保留」纯函数断言与「配置缺字段时 listener 默认拦截且文案含特殊场景」断言；单测 609 全绿（基线 607 + 2 新增），无需 E2E。
+- **版本号**：`package.json` → **`0.2.2-beta.4`**（发布记录见根 AGENTS.md）。
+
 ## v2.19.1 / 0.2.2-beta.3 — 恢复「真正无视觉」错误的强提示
 
 - **只给 `IMAGE_UNSUPPORTED_MODEL` 追加提示**：`read_image` 失败时读取 `result.error.info.code`，仅当路由本身不支持图片输入（dsh 的 `IMAGE_UNSUPPORTED_MODEL`）才追加一句强提示：「当前模型没有视觉能力，看不到图片；不要再用 read_image，立刻改用 analyze_image（传 image_path / attachment_id 并给出具体问题）」。

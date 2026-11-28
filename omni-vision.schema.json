@@ -366,8 +366,8 @@
         },
         "nativeVisionGate": {
           "type": "boolean",
-          "default": false,
-          "description": "原生视觉优先（v2.17）：开启且动态多模态适应开启时，声明支持图片的模型调用 analyze_image 会被拦截，需传 native_vision_failed=true 才放行。默认关闭——模型自带视觉较差（如像素素材）时保持关闭。"
+          "default": true,
+          "description": "原生视觉优先（v2.20）：默认开启。开启且动态多模态适应开启时，声明支持图片的模型直接调用 analyze_image 会被拦截；确实看不到图片，或审查/复查等特殊场景需要调用时，传 native_vision_failed=true 放行。模型自带视觉较差（如像素素材）时可显式关闭。"
         },
         "prompts": {
           "type": "object",
