@@ -14,7 +14,7 @@ process.env.DSH_OMNI_WORKSTATION_CONFIG_DIR = process.env.DSH_HOME
 
 const {
   normalizeConfig, applyPatch, buildPromptText, promptTextFor, hasPromptOverride,
-  normalizePrompts, DEFAULT_PROMPTS, PROMPT_KEYS, buildVisionCapabilityText
+  normalizePrompts, DEFAULT_PROMPTS, VISION_REVIEW_PROMPT, PROMPT_KEYS, buildVisionCapabilityText
 } = await import('../lib/index.js')
 
 const CARD = {
@@ -73,6 +73,51 @@ test('buildPromptText：用户覆盖优先于默认', () => {
   const text = buildPromptText(cfg)
   assert.ok(text.includes('只看像素级差异'))
   assert.ok(!text.includes(DEFAULT_PROMPTS.vlm))
+})
+
+// ---------- v2.22: 视觉分析默认提示词 + 审查开关 ----------
+
+test('vlm 默认提示词只讲「无视觉」分支，审查分支由开关注入', () => {
+  const vlm = DEFAULT_PROMPTS.vlm
+  assert.ok(vlm.startsWith('你自身没有视觉能力时，用 analyze_image 看图'))
+  assert.ok(vlm.includes('该工具接入另一个强视觉模型'))
+  assert.ok(vlm.includes('模型与模型之间传录导致的信息流失'))
+  assert.ok(vlm.includes('多图对照用 image_paths / attachment_ids 按顺序传入'))
+  assert.ok(vlm.includes('单次最多 {{max}} 张，超出直接拒绝'))
+  assert.ok(vlm.includes('只比像素差异用 image_diff；已有结论不要重复调用；show_image 把本地图片展示给用户。'))
+  assert.ok(!vlm.includes('你自身能看图时'), '默认不再自带「自身能看图」分支')
+  assert.ok(VISION_REVIEW_PROMPT.startsWith('你自身能看图时，直接看即可'))
+  assert.ok(VISION_REVIEW_PROMPT.includes('图像审查工具'))
+})
+
+test('buildPromptText：visionReview 默认关闭，开启后追加审查文案', () => {
+  const off = normalizeConfig({ apis: [CARD] })
+  assert.equal(off.globalConfig.visionReview, false, '缺省 = 关闭')
+  assert.ok(!buildPromptText(off).includes(VISION_REVIEW_PROMPT), '关闭时不注入')
+
+  const on = normalizeConfig({ apis: [CARD], globalConfig: { visionReview: true } })
+  const text = buildPromptText(on)
+  const resolvedVlm = DEFAULT_PROMPTS.vlm.replace(/\{\{max\}\}/g, '6')
+  assert.ok(text.includes(resolvedVlm), '默认提示词仍在（{{max}} 已解析）')
+  assert.ok(text.includes(VISION_REVIEW_PROMPT), '开启后注入审查文案')
+  assert.ok(text.indexOf(resolvedVlm) < text.indexOf(VISION_REVIEW_PROMPT), '审查文案跟在视觉提示词之后')
+
+  const custom = normalizeConfig({
+    apis: [CARD],
+    globalConfig: { visionReview: true, prompts: { vlm: '我自己的看图策略。' } }
+  })
+  assert.ok(buildPromptText(custom).includes('我自己的看图策略。\n' + VISION_REVIEW_PROMPT), '覆盖提示词后依然注入')
+
+  const vlmOff = normalizeConfig({ apis: [CARD], vlmEnabled: false, globalConfig: { visionReview: true } })
+  assert.ok(!buildPromptText(vlmOff).includes(VISION_REVIEW_PROMPT), 'VLM 关闭时不注入')
+})
+
+test('applyPatch：visionReview 布尔写入', () => {
+  let cfg = normalizeConfig({ apis: [CARD] })
+  cfg = applyPatch(cfg, { globalConfig: { field: 'visionReview', value: true } })
+  assert.equal(cfg.globalConfig.visionReview, true)
+  cfg = applyPatch(cfg, { globalConfig: { field: 'visionReview', value: 'yes' } })
+  assert.equal(cfg.globalConfig.visionReview, false, '非 true 一律关闭')
 })
 
 test('applyPatch：写入覆盖 / 空串清除 / 未知 key 忽略', () => {

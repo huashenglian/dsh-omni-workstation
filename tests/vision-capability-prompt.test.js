@@ -90,6 +90,11 @@ test('视觉模型：注入能力段，插在 omni:workstation 之后', async ()
   assert.equal(out.sections[idx - 1].name, 'omni:workstation', '紧跟在模块提示词之后')
   assert.ok(out.sections[idx].text.includes('支持图片输入'))
   assert.ok(out.sections[idx].text.includes('不要因此放弃自己看图'))
+  // v2.21 / 0.2.2-beta.5 回归：dsh 0.3.0 会把 section.order 写进 system/message
+  // 事件；缺失(undefined)会被 JSON 快照校验拒收，导致整轮对话失败。
+  assert.equal(typeof out.sections[idx].order, 'number', 'vision section 必须有 order')
+  assert.ok(Number.isFinite(out.sections[idx].order), 'order 必须是有限数')
+  assert.equal(out.sections[idx].order, 2951, 'order 紧跟主 section 的 2950')
 })
 
 test('纯文本模型：只说不能看图，绝不声称有视觉', async () => {

@@ -161,12 +161,13 @@ Today you can AI-build a **custom video tool**: type `/build-video-tool` in chat
 
 **Settings → Omni Workstation** — four tabs (VLM / Image Gen / Video / Voice) plus a global settings tab. Every edit auto-saves and takes effect immediately; no Save button.
 
-The settings tab also carries three AI-behaviour controls (v2.17):
+The settings tab also carries four AI-behaviour controls (v2.17, plus v2.22):
 
 | Where | Effect |
 |---|---|
 | Switch on the fallback card header | Off = a failed card list fails outright instead of falling back to weak free models; with no valid card `analyze_image` is not registered at all |
 | Extensions → "Native vision first" | Default on. On = a model that declares image input is denied `analyze_image` unless it passes `native_vision_failed: true` (for a genuine no-vision case or special needs such as review/recheck); turn it off when the model's own vision is weak (pixel art, UI detail) |
+| Extensions → "Vision analysis for review" | Off by default. On = appends "if you can see the image, look directly; use `analyze_image` only as a review tool for pixel-level detail, exact colors/coordinates, in-image text or UI layout" to the vision prompt. Hover the switch for the tooltip |
 | Plugin prompts card | Per-module prompts (vision / toolkit / image gen / video / voice) editable with one-click restore; saved text applies on the next step |
 
 ## How It Works

@@ -2,6 +2,22 @@
 
 > [Back to root AGENTS.md](..)
 
+## v2.22 / 0.2.3 — 视觉提示词拆成「无视觉」默认 + 「用于审查」可选开关
+
+- **默认视觉分析提示词改为只覆盖「自身没有视觉能力」的场景**：`DEFAULT_PROMPTS.vlm` 现在明确说明 `analyze_image` 接入另一个强视觉模型（需传 `image_path` / `attachment_id` 与具体问题、注意跨模型传录的信息流失），保留多图对照、`{{max}}` 张数、`image_diff` / 已有结论不重复调用 / `show_image` 说明；**移除自带的「你自身能看图时，直接看即可…」分支**。
+- **新增开关「视觉分析用于审查」**（设置 → 开关扩展 → VLM，`globalConfig.visionReview`，**默认关闭**，鼠标悬停开关显示 tooltip）：开启后把固定文案「你自身能看图时，直接看即可，该工具接入强视觉模型，只有需要像素级细节、精确色值/坐标、图内文字、UI 布局等更精确分析时才用它辅助作为图像审查工具。」追加进 `【图片】` 提示段；用户自定义 `prompts.vlm` 也照样追加（与「图片上限」同等待遇，不随覆盖丢失）。VLM 关闭时整段不注入（0 token）。
+- **配套**：`omni-vision.schema.json`、README（中/英）、功能文档与配置参考同步；`applyPatch` 支持 `visionReview` 布尔写入。
+- **测试**：新增默认文案断言 / 开关开闭与覆盖组合 / patch 写入 3 条，单测 **612 全绿**；E2E 安装到 web profile 并用 `agnes-3.0-flash` 对话验证。
+- **版本号**：`package.json` → **`0.2.3`**（正式版）。
+
+## v2.21 / 0.2.2-beta.5 — 修复 dsh 0.3.0 下对话被吞（vision section 缺 `order`）
+
+- **修复「本轮运行失败 / 消息被吞」**：`system-prompt/assemble` 监听注入的 `omni:workstation:vision` section 缺少 `order` 字段。dsh **0.3.0-rc.1** 的 `dsh-system-prompt` 会读取每个 section 的 `order` 并写进 `system/message` 事件，缺失值为 `undefined`，被新版 `dsh-util-values.snapshotJsonValue()` 拒收 → `session.append("system/message", …)` 抛 `session event "system/message" carries non-JSON-serializable data` → 整轮对话失败，用户发出的消息不落库、界面表现为「吞消息」。**补 `order: 2951`**（紧跟主 section `omni:workstation` 的 `2950`）。
+- **为何以前没事**：0.2.x 运行时不校验 section 的 `order`，该字段缺失被静默容忍；升级到 0.3.0 后才触发。注册视觉 section 时相邻的正规 section 一直带 `order: 2950`，属遗漏而非设计。
+- **测试**：`tests/vision-capability-prompt.test.js` 增加 3 条断言（order 存在 / 为有限数 / 等于 2951）作为回归保护；单测 **609 全绿**，无 E2E。
+- **版本号**：`package.json` → **`0.2.2-beta.5`**。**本地工作区改动，尚未发布**（无 tag / 无 push / 无 npm publish）。
+- **注意**：安装副本 `~/.dsh/profiles/web/node_modules/dsh-omni-workstation/` 的旧版此前已手工打过同一行补丁；将来用 beta.5 覆盖安装即可保持一致。
+
 ## v2.20 / 0.2.2-beta.4 — 原生视觉优先默认开 + 审查/复查场景可走 analyze_image
 
 - **原生视觉优先默认开启**：`globalConfig.nativeVisionGate` 缺省值由 `false` 改为 `true`（字段缺失即开；用户显式写入的 `false` 原样保留）。`omni-vision.schema.json`、README（中/英）、功能文档同步。

@@ -146,6 +146,12 @@ agnes · agnes-cn · anthropic · ant-ling · cerebras · fireworks · google ·
 
 注入方式：`systemPrompt.section({ name: 'omni:workstation', order: 2950, text: () => buildPromptText(liveCfg) })`——只拼接「已启用模块」的段落，全关则整段消失（0 token）；文本是 provider，面板保存后下一步即生效，无需重启。默认文案的控制点：不暴露插件内部机制、不重复工具 description、单条 ≤ 300 字。
 
+**v2.22：默认提示词聚焦「无视觉」+ 审查开关**。内置 `vlm` 默认文案现在只讲「自身没有视觉能力时用 `analyze_image`（传 `image_path` / `attachment_id` 并给出具体问题；注意跨模型传录可能信息流失）」+ 多图对照 / `{{max}}` / `image_diff` / 不重复调用 / `show_image`；原来的「自身能看图时直接看、精确分析时用工具辅助」分支拆成开关：
+
+- `globalConfig.visionReview`（默认 `false`，设置 → 开关扩展 → VLM →「视觉分析用于审查」，悬停开关显示 tooltip）。
+- 开启后在 `【图片】` 段末尾追加固定文案：「你自身能看图时，直接看即可，该工具接入强视觉模型，只有需要像素级细节、精确色值/坐标、图内文字、UI 布局等更精确分析时才用它辅助作为图像审查工具。」
+- 追加文案与【图片上限】行一样是程序固定事实：用户自定义 `prompts.vlm` 时依然追加；VLM 模块关闭时不注入。
+
 ## 回退与重试参数（globalConfig）
 
 | 字段 | 默认 | 说明 |

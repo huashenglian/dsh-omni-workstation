@@ -402,6 +402,11 @@
           "maximum": 20,
           "default": 6,
           "description": "analyze_image 单次最多接收的图片张数（v2.18，硬拦截：超过直接拒绝，不发起请求）。1 = 只能单图（v2.17 行为）；上限 20。"
+        },
+        "visionReview": {
+          "type": "boolean",
+          "default": false,
+          "description": "视觉分析用于审查（v2.22）：默认关闭。开启后向图片提示词追加固定文案——自身能看图时直接看，只在需要像素级细节、精确色值/坐标、图内文字、UI 布局等更精确分析时把 analyze_image 当作图像审查工具辅助。"
         }
       }
     },
